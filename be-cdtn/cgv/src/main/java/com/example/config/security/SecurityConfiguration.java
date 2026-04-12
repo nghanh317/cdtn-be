@@ -1,0 +1,101 @@
+package com.example.config.security;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import com.example.config.exception.AuthExceptionHandler;
+
+import static org.springframework.security.config.Customizer.withDefaults;
+
+import java.util.Arrays;
+
+import org.springframework.beans.factory.annotation.Autowired;
+
+@Configuration
+@EnableWebSecurity
+public class SecurityConfiguration {
+
+	
+	@Autowired
+	private AuthExceptionHandler authExceptionHandler;
+	
+	@Autowired
+	private JWTAuthorizationFilter jwtAuthorizationFilter;
+	
+	@Bean
+	public AuthenticationManager authenticationManager(
+			AuthenticationConfiguration authConfig) throws Exception {
+		return authConfig.getAuthenticationManager();
+	}
+
+	@SuppressWarnings("removal")
+	@Bean
+	public SecurityFilterChain configureSecurity(HttpSecurity http) throws Exception {
+		http
+			.cors(withDefaults())
+			.csrf((csrf) -> csrf.disable())
+			.authorizeHttpRequests((requests) -> requests
+//					ACCOUNT
+					.requestMatchers(HttpMethod.GET, "/api/v1/accounts/**").hasAnyAuthority( "ADMIN")
+					.requestMatchers(HttpMethod.POST, "/api/v1/accounts/**").hasAuthority("ADMIN")
+					.requestMatchers(HttpMethod.PUT, "/api/v1/accounts/**").hasAuthority("ADMIN")
+					.requestMatchers(HttpMethod.DELETE, "/api/v1/accounts/**").hasAuthority("ADMIN")
+//					Movie
+					.requestMatchers(HttpMethod.GET, "/api/v1/movies/**").hasAnyAuthority("USER", "ADMIN")
+					.requestMatchers(HttpMethod.POST, "/api/v1/movies/**").hasAuthority("ADMIN")
+					.requestMatchers(HttpMethod.PUT, "/api/v1/movies/**").hasAuthority("ADMIN")
+					.requestMatchers(HttpMethod.DELETE, "/api/v1/movies/**").hasAuthority("ADMIN")
+//					PROVINCE
+					.requestMatchers(HttpMethod.GET, "/api/v1/provinces/**").hasAnyAuthority("USER", "ADMIN")
+					.requestMatchers(HttpMethod.POST, "/api/v1/provinces/**").hasAuthority("ADMIN")
+					.requestMatchers(HttpMethod.PUT, "/api/v1/provinces/**").hasAuthority("ADMIN")
+					.requestMatchers(HttpMethod.DELETE, "/api/v1/provinces/**").hasAuthority("ADMIN")
+//					CINEMAS
+					.requestMatchers(HttpMethod.GET, "/api/v1/cinemas/**").hasAnyAuthority("USER", "ADMIN")
+					.requestMatchers(HttpMethod.POST, "/api/v1/cinemas/**").hasAuthority("ADMIN")
+					.requestMatchers(HttpMethod.PUT, "/api/v1/cinemas/**").hasAuthority("ADMIN")
+					.requestMatchers(HttpMethod.DELETE, "/api/v1/cinemas/**").hasAuthority("ADMIN")
+//					ROOM
+					.requestMatchers(HttpMethod.GET, "/api/v1/rooms/**").hasAnyAuthority("USER", "ADMIN")
+					.requestMatchers(HttpMethod.POST, "/api/v1/rooms/**").hasAuthority("ADMIN")
+					.requestMatchers(HttpMethod.PUT, "/api/v1/rooms/**").hasAuthority("ADMIN")
+					.requestMatchers(HttpMethod.DELETE, "/api/v1/rooms/**").hasAuthority("ADMIN")
+					
+					//them api dki
+					.requestMatchers("/api/v1/auth/**").permitAll()
+					.requestMatchers("/api/v1/**").hasAuthority("ADMIN")
+					.anyRequest().authenticated())
+			.httpBasic(withDefaults())
+			.addFilterBefore(jwtAuthorizationFilter, UsernamePasswordAuthenticationFilter.class)
+			.exceptionHandling()
+			.authenticationEntryPoint(authExceptionHandler)
+			.accessDeniedHandler(authExceptionHandler);
+		return http.build();
+	}
+
+	@Bean
+	public CorsConfigurationSource corsConfigurationSource() {
+		final CorsConfiguration configuration = new CorsConfiguration();
+		configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE"));
+		configuration.applyPermitDefaultValues();
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/**", configuration);
+		return source;
+	}
+	@Bean
+	public PasswordEncoder passwordEncoder() {
+		return new BCryptPasswordEncoder();
+	}
+}
